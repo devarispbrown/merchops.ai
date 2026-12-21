@@ -114,3 +114,10 @@ ENTRYPOINT ["/usr/bin/dumb-init", "--"]
 # run in the OLD container and are skipped on the first deploy, so the web image migrates at
 # start. Run exactly one web replica. The worker overrides this command and never migrates.
 CMD ["sh", "-c", "pnpm prisma:migrate:deploy && exec pnpm --filter @merchops/web start"]
+
+# ============================================================================
+# Stage 5: Worker - same runtime, BullMQ worker entrypoint, never migrates.
+# Coolify cannot override the start command of a Dockerfile app, so the worker app
+# builds this target (Build Target = worker). The web app builds the `runner` target.
+FROM runner AS worker
+CMD ["pnpm", "workers"]

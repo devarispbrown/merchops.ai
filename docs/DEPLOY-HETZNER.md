@@ -69,7 +69,7 @@ failure here, not in Coolify.
    no pre-deployment command (the image migrates at start). Environment: copy every value from the
    Render dashboard and from `render.yaml`, with `DATABASE_URL` and `REDIS_URL` set to Coolify's
    internal URLs.
-4. **Worker app:** same repo and Dockerfile, custom command `pnpm workers`, no domain, no port,
+4. **Worker app:** same repo and Dockerfile with Build Target `worker` (the web app uses Build Target `runner`), no domain, no port,
    no health check, one replica. It needs the same `DATABASE_URL`, `REDIS_URL`, `ENCRYPTION_KEY`
    and the AI, Shopify, Stripe and Resend variables listed under the worker in `render.yaml`.
 5. Set memory limits on both apps.
