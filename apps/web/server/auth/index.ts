@@ -68,8 +68,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   // Callbacks for session and JWT enrichment
   callbacks: {
     // Allowed to sign in check
-    async signIn({ user, account }) {
-      // Allow all OAuth and email providers
+    async signIn({ user, account, profile }) {
+      // Google links to existing accounts by email, so only accept a verified email.
+      if (account?.provider === "google") {
+        return (profile as { email_verified?: boolean } | undefined)?.email_verified === true;
+      }
+      // Other OAuth and email providers
       if (account?.provider !== "credentials") {
         return true;
       }

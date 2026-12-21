@@ -114,7 +114,8 @@ export const shopifyProvider = {
   id: "shopify",
   name: "Shopify",
   type: "oauth" as const,
-  allowDangerousEmailAccountLinking: true,
+  // No automatic linking by email: Shopify does not guarantee a verified email, so
+  // linking here would let a new Shopify account take over an existing user.
   authorization: {
     url: "https://accounts.shopify.com/oauth/authorize",
     params: {
