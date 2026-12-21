@@ -32,7 +32,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
   // Event handlers
   events: {
-    // Create workspace for OAuth users on first sign in
+    // Create workspace for OAuth/magic-link users on first sign in
     async createUser({ user }) {
       // Check if user already has a workspace (shouldn't happen, but safety check)
       const existingUser = await prisma.user.findUnique({
@@ -61,15 +61,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         data: { workspace_id: workspace.id },
       });
 
-      console.log(`Created workspace for OAuth user: ${user.email}`);
+      console.log(`Created workspace for new user: ${user.email}`);
     },
   },
 
   // Callbacks for session and JWT enrichment
   callbacks: {
     // Allowed to sign in check
-    async signIn({ user, account }) {
-      // Allow all OAuth providers
+    async signIn({ user, account, profile }) {
+      // Google links to existing accounts by email, so only accept a verified email.
+      if (account?.provider === "google") {
+        return (profile as { email_verified?: boolean } | undefined)?.email_verified === true;
+      }
+      // Other OAuth and email providers
       if (account?.provider !== "credentials") {
         return true;
       }
@@ -82,20 +86,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     async jwt({ token, user, trigger, session, account }) {
       // Initial sign in - populate token from user object
       if (user) {
-        token.id = user.id;
-        token.email = user.email;
+        token.id = user.id as string;
+        token.email = user.email as string;
 
-        // For OAuth users, we need to fetch workspace_id from database
-        // since it's created in the createUser event
-        if (account?.provider !== "credentials") {
-          const dbUser = await prisma.user.findUnique({
-            where: { id: user.id },
-            select: { workspace_id: true },
-          });
-          token.workspaceId = dbUser?.workspace_id;
-        } else {
-          token.workspaceId = user.workspace_id;
-        }
+        // Fetch workspace_id from database (reliable for all providers)
+        const dbUser = await prisma.user.findUnique({
+          where: { id: user.id as string },
+          select: { workspace_id: true },
+        });
+        token.workspaceId = dbUser?.workspace_id ?? "";
 
         // Add JWT ID (JTI) for future revocation capability
         token.jti = crypto.randomUUID();
@@ -104,15 +103,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       // Update session trigger (e.g., from client-side update)
       if (trigger === "update" && session) {
         token.email = session.email ?? token.email;
+      }
 
-        // Refresh workspace ID if needed
-        if (!token.workspaceId && token.id) {
-          const dbUser = await prisma.user.findUnique({
-            where: { id: token.id as string },
-            select: { workspace_id: true },
-          });
-          token.workspaceId = dbUser?.workspace_id;
-        }
+      // Refresh workspace ID if it's missing (e.g., OAuth user where workspace
+      // was created asynchronously in the createUser event)
+      if (!token.workspaceId && token.id) {
+        const dbUser = await prisma.user.findUnique({
+          where: { id: token.id as string },
+          select: { workspace_id: true },
+        });
+        token.workspaceId = dbUser?.workspace_id ?? "";
       }
 
       return token;

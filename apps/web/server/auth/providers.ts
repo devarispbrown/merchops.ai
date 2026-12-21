@@ -36,10 +36,11 @@ export const credentialsProvider = CredentialsProvider({
     try {
       // Validate input format
       const validated = credentialsSchema.parse(credentials);
+      const normalizedEmail = validated.email.toLowerCase().trim();
 
       // Find user by email
       const user = await prisma.user.findUnique({
-        where: { email: validated.email },
+        where: { email: normalizedEmail },
         select: {
           id: true,
           email: true,
@@ -50,13 +51,13 @@ export const credentialsProvider = CredentialsProvider({
 
       // User not found
       if (!user) {
-        console.warn(`Login attempt for non-existent user: ${validated.email}`);
+        console.warn(`Login attempt for non-existent user: ${normalizedEmail}`);
         return null;
       }
 
       // User signed up with OAuth (no password)
       if (!user.password_hash) {
-        console.warn(`Password login attempted for OAuth user: ${validated.email}`);
+        console.warn(`Password login attempted for OAuth user: ${normalizedEmail}`);
         return null;
       }
 
@@ -67,7 +68,7 @@ export const credentialsProvider = CredentialsProvider({
       );
 
       if (!isValidPassword) {
-        console.warn(`Invalid password attempt for user: ${validated.email}`);
+        console.warn(`Invalid password attempt for user: ${normalizedEmail}`);
         return null;
       }
 
@@ -75,7 +76,7 @@ export const credentialsProvider = CredentialsProvider({
       return {
         id: user.id,
         email: user.email,
-        workspace_id: user.workspace_id,
+        workspace_id: user.workspace_id ?? "",
       };
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -95,6 +96,7 @@ export const credentialsProvider = CredentialsProvider({
 export const googleProvider = GoogleProvider({
   clientId: process.env.GOOGLE_CLIENT_ID || "",
   clientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
+  allowDangerousEmailAccountLinking: true,
   authorization: {
     params: {
       prompt: "consent",
@@ -112,6 +114,8 @@ export const shopifyProvider = {
   id: "shopify",
   name: "Shopify",
   type: "oauth" as const,
+  // No automatic linking by email: Shopify does not guarantee a verified email, so
+  // linking here would let a new Shopify account take over an existing user.
   authorization: {
     url: "https://accounts.shopify.com/oauth/authorize",
     params: {

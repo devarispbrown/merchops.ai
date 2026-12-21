@@ -52,17 +52,18 @@ export async function getCurrentUser() {
 
 /**
  * Get current workspace with full details
- * Returns null if user not authenticated
+ * Returns null if user not authenticated or has no workspace
  */
 export async function getCurrentWorkspace() {
   const session = await getServerSession();
 
-  if (!session?.user?.workspaceId) {
+  const workspaceId = session?.user?.workspaceId;
+  if (!workspaceId) {
     return null;
   }
 
   const workspace = await prisma.workspace.findUnique({
-    where: { id: session.user.workspaceId },
+    where: { id: workspaceId },
     include: {
       shopify_connections: {
         where: { status: "active" },
@@ -76,7 +77,7 @@ export async function getCurrentWorkspace() {
 
 /**
  * Get workspace ID from current session
- * Throws if not authenticated
+ * Throws if not authenticated or no workspace assigned
  */
 export async function getWorkspaceId(): Promise<string> {
   const session = await getServerSession();

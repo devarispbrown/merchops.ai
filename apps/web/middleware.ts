@@ -57,7 +57,10 @@ function validateCsrfToken(request: NextRequest): boolean {
 
   // Get CSRF token from header
   const csrfToken = request.headers.get("x-csrf-token");
-  const sessionToken = request.cookies.get("next-auth.session-token")?.value ||
+  // NextAuth v5 uses "authjs.session-token" (or __Secure- prefix in production)
+  const sessionToken = request.cookies.get("authjs.session-token")?.value ||
+                      request.cookies.get("__Secure-authjs.session-token")?.value ||
+                      request.cookies.get("next-auth.session-token")?.value ||
                       request.cookies.get("__Secure-next-auth.session-token")?.value;
 
   // Require CSRF token for authenticated requests

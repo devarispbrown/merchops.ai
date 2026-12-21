@@ -1,0 +1,44 @@
+# Task runner (https://taskfile.dev). Install: brew install go-task
+# Same verbs as the other projects. The pnpm scripts stay the source of truth for
+# everything else (pnpm dev, pnpm test, pnpm lint, ...).
+version: "3"
+
+vars:
+  COMPOSE: docker compose -f compose.infra.yaml
+
+tasks:
+  default:
+    cmds: [task --list]
+    silent: true
+
+  up:
+    desc: Start the production-parity infra (Postgres 18, Redis 7)
+    cmds: ["{{.COMPOSE}} up -d"]
+
+  down:
+    desc: Stop the infra (keeps data volumes)
+    cmds: ["{{.COMPOSE}} down"]
+
+  down:clean:
+    desc: Stop the infra and delete its data volumes (fresh database)
+    cmds: ["{{.COMPOSE}} down -v"]
+
+  dev:
+    desc: Run the web app with hot reload
+    cmds: [pnpm dev]
+
+  migrate:
+    desc: Apply pending Prisma migrations to the database in DATABASE_URL
+    cmds: [pnpm prisma:migrate:deploy]
+
+  test:
+    desc: Run the web unit tests
+    cmds: [pnpm test]
+
+  image:build:
+    desc: Build the production image (the one Coolify builds; web and worker share it)
+    cmds: [docker build -t merchops-app:local .]
+
+  image:smoke:
+    desc: Build the image, migrate a fresh DB, boot the web app and the worker
+    cmds: [bash scripts/image-smoke.sh]

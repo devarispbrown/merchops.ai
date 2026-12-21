@@ -19,12 +19,14 @@ export default function ConnectPage() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'x-csrf-token': 'true',
         },
         body: JSON.stringify({ storeDomain }),
       });
 
       if (!response.ok) {
-        throw new Error('Failed to initiate connection');
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || 'Failed to initiate connection');
       }
 
       const data = await response.json();
