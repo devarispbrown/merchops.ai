@@ -37,7 +37,7 @@ trap cleanup EXIT
 "${COMPOSE[@]}" ps --status running postgres | grep -q postgres || die "local infra is down — run: task up"
 
 info "Building $IMAGE"
-docker build -q -t "$IMAGE" . >/dev/null
+docker build -q --target runner -t "$IMAGE" . >/dev/null
 ok "Image built"
 
 info "Creating a fresh database ($DB)"
