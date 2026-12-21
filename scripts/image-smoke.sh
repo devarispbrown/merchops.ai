@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Prove the production image is deployable before Coolify builds it:
 #   1. build the image
-#   2. run the pre-deploy migration (prisma migrate deploy) against a FRESH throwaway
-#      database, so a schema that only works on an old database fails here
-#   3. boot the web app and require /api/health to answer
+#   2. boot the web app against a FRESH throwaway database; it migrates at start
+#      (prisma migrate deploy), so a schema that only works on an old database fails here
+#   3. require /api/health to answer, from outside and from inside the container
 #   4. boot the worker from the same image (`pnpm workers`) and require it to keep running
 # Needs `task up` (Postgres + Redis) first.
 #
@@ -37,7 +37,7 @@ trap cleanup EXIT
 "${COMPOSE[@]}" ps --status running postgres | grep -q postgres || die "local infra is down — run: task up"
 
 info "Building $IMAGE"
-docker build -q -t "$IMAGE" . >/dev/null
+docker build -q --target runner -t "$IMAGE" . >/dev/null
 ok "Image built"
 
 info "Creating a fresh database ($DB)"
@@ -59,22 +59,20 @@ ENV_ARGS=(
   -e "ENCRYPTION_KEY=$ENC_KEY"
 )
 
-info "Running the pre-deploy migration"
-docker run --rm "${ENV_ARGS[@]}" "$IMAGE" pnpm prisma:migrate:deploy >/dev/null 2>&1 || {
-  docker run --rm "${ENV_ARGS[@]}" "$IMAGE" pnpm prisma:migrate:deploy 2>&1 | tail -20
-  die "migrate pre-deploy command failed"
-}
-ok "Migrations applied to an empty database"
-
 info "Booting the web app"
 docker run -d --name "$WEB" -p 4016:3000 "${ENV_ARGS[@]}" "$IMAGE" >/dev/null
 UP=0
-for _ in $(seq 1 60); do
+for _ in $(seq 1 90); do
   if curl -fsS http://localhost:4016/api/health >/dev/null 2>&1; then UP=1; break; fi
   sleep 1
 done
-[ "$UP" = 1 ] || die "/api/health did not answer within 60s"
-ok "/api/health answered"
+[ "$UP" = 1 ] || die "/api/health did not answer within 90s"
+ok "/api/health answered (the web image migrated an empty database on start)"
+N=$(psql_in -d "$DB" -At -c "select count(*) from _prisma_migrations where finished_at is not null")
+[ "$N" -gt 0 ] || die "no migrations recorded after web start"
+ok "$N migrations applied"
+docker exec "$WEB" curl -fsS http://localhost:3000/api/health >/dev/null || die "in-container localhost health probe failed"
+ok "in-container localhost probe passed"
 
 info "Booting the worker from the same image"
 docker run -d --name "$WORKER" "${ENV_ARGS[@]}" "$IMAGE" pnpm workers >/dev/null

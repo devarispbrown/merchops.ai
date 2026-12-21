@@ -41,8 +41,10 @@ failure here, not in Coolify.
    output, so `pnpm workers` (which runs `tsx server/jobs/worker.ts`) could not start from it. The
    Dockerfile now copies the whole `apps/web` directory into the runtime image.
 2. **Migrations.** Render ran `scripts/migrate.sh` inside the build command, so a migration ran on
-   every build, including ones that failed later. On Coolify, add a pre-deployment command to the
-   web app: `pnpm prisma:migrate:deploy`. Do not run migrations from the worker.
+   every build, including ones that failed later. On Coolify the web image migrates at start
+   (`CMD` runs `pnpm prisma:migrate:deploy` before the server), because Coolify pre-deployment
+   commands run in the old container and are skipped on the first deploy. Keep exactly one web
+   replica. The worker overrides the command and never migrates.
    `scripts/migrate.sh` also marks an old failed migration (`20260123_add_performance_indexes`) as
    rolled back. If `prisma migrate status` on the restored database reports a failed migration,
    run `pnpm prisma:migrate:prod` once instead.
@@ -64,10 +66,10 @@ failure here, not in Coolify.
 1. Create a project `merchops`, environment `production`.
 2. Add Postgres 18 and Redis 7 (settings above). Enable daily Postgres backups to R2, keep 14.
 3. **Web app:** port `3000`, health check path `/api/health`, domain `merchops.ai`,
-   pre-deployment command `pnpm prisma:migrate:deploy`. Environment: copy every value from the
+   no pre-deployment command (the image migrates at start). Environment: copy every value from the
    Render dashboard and from `render.yaml`, with `DATABASE_URL` and `REDIS_URL` set to Coolify's
    internal URLs.
-4. **Worker app:** same repo and Dockerfile, custom command `pnpm workers`, no domain, no port,
+4. **Worker app:** same repo and Dockerfile with Build Target `worker` (the web app uses Build Target `runner`), no domain, no port,
    no health check, one replica. It needs the same `DATABASE_URL`, `REDIS_URL`, `ENCRYPTION_KEY`
    and the AI, Shopify, Stripe and Resend variables listed under the worker in `render.yaml`.
 5. Set memory limits on both apps.

@@ -110,5 +110,14 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
 # Use dumb-init to handle signals properly
 ENTRYPOINT ["/usr/bin/dumb-init", "--"]
 
-# Start the Next.js server using pnpm
-CMD ["pnpm", "--filter", "@merchops/web", "start"]
+# Apply pending migrations, then start the Next.js server. Coolify pre-deployment commands
+# run in the OLD container and are skipped on the first deploy, so the web image migrates at
+# start. Run exactly one web replica. The worker overrides this command and never migrates.
+CMD ["sh", "-c", "pnpm prisma:migrate:deploy && exec pnpm --filter @merchops/web start"]
+
+# ============================================================================
+# Stage 5: Worker - same runtime, BullMQ worker entrypoint, never migrates.
+# Coolify cannot override the start command of a Dockerfile app, so the worker app
+# builds this target (Build Target = worker). The web app builds the `runner` target.
+FROM runner AS worker
+CMD ["pnpm", "workers"]
