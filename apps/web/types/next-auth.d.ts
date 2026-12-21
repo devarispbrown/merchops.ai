@@ -14,9 +14,11 @@ declare module "next-auth" {
   }
 
   interface User {
-    id: string;
-    email: string;
-    workspace_id: string;
+    id?: string;
+    email?: string | null;
+    name?: string | null;
+    image?: string | null;
+    workspace_id?: string | null;
   }
 }
 

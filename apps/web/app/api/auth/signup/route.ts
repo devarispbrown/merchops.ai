@@ -34,9 +34,12 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const validated = signupSchema.parse(body);
 
+    // Normalize email
+    const normalizedEmail = validated.email.toLowerCase().trim();
+
     // Check if user already exists
     const existingUser = await prisma.user.findUnique({
-      where: { email: validated.email },
+      where: { email: normalizedEmail },
     });
 
     if (existingUser) {
@@ -53,7 +56,7 @@ export async function POST(request: NextRequest) {
     // Create workspace name from email if not provided
     const workspaceName =
       validated.workspaceName ||
-      `${validated.email.split("@")[0]}'s Workspace`;
+      `${normalizedEmail.split("@")[0]}'s Workspace`;
 
     // Create user and workspace in a transaction
     // 1:1 relationship for MVP - one workspace per user
@@ -68,7 +71,7 @@ export async function POST(request: NextRequest) {
       // Create user linked to workspace
       const user = await tx.user.create({
         data: {
-          email: validated.email,
+          email: normalizedEmail,
           password_hash: passwordHash,
           workspace_id: workspace.id,
         },

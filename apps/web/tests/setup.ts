@@ -65,6 +65,9 @@ export function createTestUser(overrides = {}) {
     email: 'test@example.com',
     password_hash: '$2a$10$test.hash.value',
     workspace_id: 'test-workspace-id',
+    name: null,
+    image: null,
+    emailVerified: null,
     created_at: new Date('2024-01-01T00:00:00Z'),
     ...overrides,
   };
