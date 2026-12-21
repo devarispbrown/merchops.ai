@@ -89,12 +89,10 @@ COPY --from=builder --chown=nextjs:nodejs /app/node_modules ./node_modules
 # Copy shared package
 COPY --from=builder --chown=nextjs:nodejs /app/packages/shared ./packages/shared
 
-# Copy web app with build output
-COPY --from=builder --chown=nextjs:nodejs /app/apps/web/package.json ./apps/web/
-COPY --from=builder --chown=nextjs:nodejs /app/apps/web/node_modules ./apps/web/node_modules
-COPY --from=builder --chown=nextjs:nodejs /app/apps/web/.next ./apps/web/.next
-COPY --from=builder --chown=nextjs:nodejs /app/apps/web/public ./apps/web/public
-COPY --from=builder --chown=nextjs:nodejs /app/apps/web/next.config.mjs ./apps/web/
+# Copy the whole web app (build output AND source). The background worker runs from
+# this same image (`pnpm workers` -> `tsx server/jobs/worker.ts`), so it needs the
+# server/ source, tsconfig path aliases and tsx, not just the .next build output.
+COPY --from=builder --chown=nextjs:nodejs /app/apps/web ./apps/web
 
 # Create directory for temporary files
 RUN mkdir -p /tmp && chown nextjs:nodejs /tmp

@@ -1,0 +1,45 @@
+# Local infrastructure for the production-image check (`task image:smoke`) and for
+# running the app natively. Mirrors production: Postgres 18 (what Render runs) and
+# Redis 7 with persistence and no eviction, because BullMQ keeps its queued jobs in
+# Redis and must never lose them.
+#
+# Separate from docker-compose.yml, which stays as the day-to-day dev setup. Host
+# ports (5848 / 6848) avoid clashing with it.
+name: merchops-infra
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: merchops
+      POSTGRES_PASSWORD: merchops
+      POSTGRES_DB: merchops
+    ports:
+      - "5848:5432"
+    volumes:
+      # postgres:18 wants a single mount at /var/lib/postgresql (not .../data).
+      - merchops_infra_pg:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U merchops -d merchops"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "6848:6379"
+    volumes:
+      - merchops_infra_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  merchops_infra_pg:
+  merchops_infra_redis:
