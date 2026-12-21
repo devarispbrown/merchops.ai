@@ -120,4 +120,7 @@ CMD ["sh", "-c", "pnpm prisma:migrate:deploy && exec pnpm --filter @merchops/web
 # Coolify cannot override the start command of a Dockerfile app, so the worker app
 # builds this target (Build Target = worker). The web app builds the `runner` target.
 FROM runner AS worker
+# The worker serves no HTTP, so drop the web health check inherited from `runner`;
+# otherwise Coolify marks the container unhealthy and removes it.
+HEALTHCHECK NONE
 CMD ["pnpm", "workers"]
